@@ -26,16 +26,51 @@ FIXTURE = [
 ]
 
 
-@pytest.fixture(scope='module')
-def source(tmp_path_factory):
-    path = tmp_path_factory.mktemp('figures') / 'benchmark.csv'
+def write_fixture_csv(path, fixture):
     with path.open('w', newline='') as f:
         writer = csv.writer(f)
         writer.writerow(FIELDS)
-        for method, n, r, k, repeat, issue, revoke, verify, proof in FIXTURE:
+        for method, n, r, k, repeat, issue, revoke, verify, proof in fixture:
             writer.writerow([method, n, repeat, r, k, issue, revoke, revoke / k if k else 0,
                              verify, 1.5, proof, issue + revoke / n])
+
+
+@pytest.fixture(scope='module')
+def source(tmp_path_factory):
+    path = tmp_path_factory.mktemp('figures') / 'benchmark.csv'
+    write_fixture_csv(path, FIXTURE)
     return path
+
+
+# n = 128 rows for the paid-check figure, written as (method, n, r, k, repeat, issue, revoke,
+# verification estimate, proof bytes) like FIXTURE. Hand-computed write gas per credential
+# (issue + revoke / 128): individual r = 0.5 -> 73010, 73030; individual r = 0 -> 73300,
+# 73320; merkle_batch r = 0.5 -> 9010, 9020. The n = 8 row would move means if not filtered.
+PAID_FIXTURE = [
+    ('individual', 128, 0.5, 64, 0, 73000.0, 1280, 36000, 0),
+    ('individual', 128, 0.5, 64, 1, 73000.0, 3840, 36600, 0),
+    ('individual', 128, 0.0, 0, 0, 73300.0, 0, 36700, 0),
+    ('individual', 128, 0.0, 0, 1, 73320.0, 0, 36700, 0),
+    ('merkle_batch', 128, 0.5, 64, 0, 9000.0, 1280, 39000, 96),
+    ('merkle_batch', 128, 0.5, 64, 1, 9000.0, 2560, 39000, 96),
+    ('individual', 8, 0.5, 4, 0, 500000.0, 0, 1000000, 0),
+]
+
+
+@pytest.fixture(scope='module')
+def paid_source(tmp_path_factory):
+    path = tmp_path_factory.mktemp('paid') / 'benchmark.csv'
+    write_fixture_csv(path, PAID_FIXTURE)
+    return path
+
+
+@pytest.fixture(scope='module')
+def paid_output(paid_source):
+    out = paid_source.parent / 'out'
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr('sys.argv', ['generate_figures', '--input', str(paid_source), '--output', str(out)])
+        generate_figures.main()
+    return out
 
 
 @pytest.fixture(scope='module')
@@ -143,3 +178,51 @@ def test_write_gas_points_are_mean_and_sample_std_over_repeats(write_gas_axes):
     # r = 0 and r = 0.01 stay separate lines even though both give k = 0 at n = 8.
     assert (sizes, means) == ([8], [9162.5])
     assert errors == pytest.approx([0.7071], abs=1e-4)
+
+
+def test_paid_check_pdf_is_produced_from_n128_rows(paid_output):
+    assert (paid_output / 'paid_check_sensitivity.pdf').read_bytes().startswith(b'%PDF')
+
+
+@pytest.fixture(scope='module')
+def paid_axes(paid_source):
+    with paid_source.open() as f:
+        fig = generate_figures.paid_check_figure(list(csv.DictReader(f)))
+    yield fig.axes[0]
+    plt.close(fig)
+
+
+def test_paid_check_axes_show_q_ticks_and_units(paid_axes):
+    assert list(paid_axes.get_xticks()) == [0, 1, 10]
+    assert paid_axes.get_xlabel() == 'Paid checks per credential, q (count)'
+    assert paid_axes.get_ylabel() == 'Estimated total gas per credential (gas units)'
+
+
+def test_paid_check_has_one_curve_per_method_and_fraction(paid_axes):
+    legend = [t.get_text() for t in paid_axes.get_legend().get_texts()]
+    # Merkle batch has no r = 0 rows at n = 128, so it gets no r = 0 curve.
+    assert sorted(legend) == ['Individual registry, r = 0', 'Individual registry, r = 0.5',
+                              'Merkle batch, r = 0.5']
+
+
+def test_paid_check_curves_are_hand_computed_means(paid_axes):
+    lines = plotted_lines(paid_axes)
+    qs, means, errors = lines['Individual registry, r = 0.5']
+    assert qs == [0, 1, 10]
+    # Mean over repeats of C_write + q * verify. Repeat totals for q = 1 are 109010 and 109630.
+    assert means == pytest.approx([73020.0, 109320.0, 436020.0])
+    # Sample std of the two repeat totals: 20 / sqrt(2), 620 / sqrt(2), 6020 / sqrt(2).
+    assert errors == pytest.approx([14.142, 438.406, 4256.78], abs=0.01)
+    assert lines['Individual registry, r = 0'][1] == pytest.approx([73310.0, 110010.0, 440310.0])
+    assert lines['Merkle batch, r = 0.5'][1] == pytest.approx([9015.0, 48015.0, 399015.0])
+
+
+def test_paid_check_needs_n128_rows(source):
+    with source.open() as f:
+        rows = list(csv.DictReader(f))
+    with pytest.raises(ValueError):
+        generate_figures.paid_check_figure(rows)
+
+
+def test_no_paid_check_pdf_without_n128_rows(source, summary):
+    assert not (source.parent / 'out' / 'paid_check_sensitivity.pdf').exists()

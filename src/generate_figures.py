@@ -16,6 +16,9 @@ TABLE_METRICS = ['issue_gas_per_credential', 'revoke_total_gas', 'revoke_mean_ga
 METHODS = [('individual', 'Individual registry', '#2a78d6', '-'),
            ('merkle_batch', 'Merkle batch', '#eb6834', '--')]
 FRACTION_MARKERS = ['o', 's', '^', 'D']
+# Figure 2: paid checks q per credential, at the full-workload batch size n = 128.
+PAID_CHECK_COUNTS = (0, 1, 10)
+PAID_CHECK_N = 128
 
 
 def sample_std(values):
@@ -58,6 +61,46 @@ def write_gas_figure(rows):
     return fig
 
 
+def paid_check_figure(rows):
+    """Figure 2: C_write + q * verify estimate per credential against paid checks q, at n = 128.
+
+    Computed here from raw columns: the raw CSV never stores the sensitivity. The paid checks
+    are hypothetical; ordinary verification is a free read-only call.
+    """
+    groups = defaultdict(list)
+    for row in rows:
+        if int(row['batch_size']) == PAID_CHECK_N:
+            groups[(row['method'], float(row['revocation_fraction']))].append(
+                (float(row['write_gas_per_credential']), float(row['verify_estimate_gas'])))
+    if not groups:
+        raise ValueError(f'Figure 2 needs rows at n = {PAID_CHECK_N}')
+    fractions = sorted({fraction for _, fraction in groups})
+    if len(fractions) > len(FRACTION_MARKERS):
+        raise ValueError(f'Figure 2 has markers for {len(FRACTION_MARKERS)} fractions, got {fractions}')
+    fig, ax = plt.subplots(figsize=(6.2, 4.2))
+    for method, name, color, style in METHODS:
+        for fraction, marker in zip(fractions, FRACTION_MARKERS):
+            pairs = groups.get((method, fraction))
+            if not pairs:
+                continue
+            means, errors = [], []
+            for q in PAID_CHECK_COUNTS:
+                # One total per repeat, then mean and sample std over repeats.
+                totals = [write + q * verify for write, verify in pairs]
+                means.append(statistics.mean(totals))
+                errors.append(sample_std(totals))
+            ax.errorbar(PAID_CHECK_COUNTS, means, yerr=errors, color=color, linestyle=style,
+                        marker=marker, fillstyle='none', capsize=3,
+                        label=f'{name}, r = {fraction:g}')
+    ax.set_xticks(PAID_CHECK_COUNTS)
+    ax.set_xlabel('Paid checks per credential, q (count)')
+    ax.set_ylabel('Estimated total gas per credential (gas units)')
+    ax.grid(alpha=.25)
+    ax.legend(fontsize=8, ncol=2, loc='upper center', bbox_to_anchor=(0.5, -0.18))
+    fig.tight_layout()
+    return fig
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--input', type=Path, default=ROOT / 'data/raw/benchmark.csv')
@@ -75,6 +118,10 @@ def main():
     fig = write_gas_figure(rows)
     fig.savefig(args.output / 'write_gas.pdf')
     plt.close(fig)
+    if any(int(row['batch_size']) == PAID_CHECK_N for row in rows):
+        fig = paid_check_figure(rows)
+        fig.savefig(args.output / 'paid_check_sensitivity.pdf')
+        plt.close(fig)
     for metric, label, filename in [
         ('verify_estimate_gas', 'Simulated verification transaction estimate (gas units)', 'verification_gas.pdf'),
         ('verify_call_median_ms', 'Local EVM eth_call duration (ms)', 'local_call_latency.pdf')]:
@@ -114,7 +161,7 @@ def main():
         writer = csv.DictWriter(f, fieldnames=list(summary[0]))
         writer.writeheader()
         writer.writerows(summary)
-    print(f'Generated three PDFs and summary.csv in {args.output}')
+    print(f'Generated PDFs and summary.csv in {args.output}')
 
 
 if __name__ == '__main__':

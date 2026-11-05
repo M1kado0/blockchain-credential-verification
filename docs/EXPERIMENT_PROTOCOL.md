@@ -85,11 +85,16 @@ r = 0 and r = 0.01 draw on top of each other wherever k = 0 (every n below 100).
 Script: `src/generate_figures.py`; output `figures/write_gas.pdf`. It replaces
 the earlier `figures/issuance_scaling.pdf`, which plotted issuance gas only.
 
-**Figure 2.** Simulated verification transaction gas versus batch size.
-X: credentials per batch, count, log2 scale. Y: `eth_estimateGas`, gas units,
-linear scale. Lines: individual records and Merkle batching. Error bars: sample
-standard deviation over repeats. Script: `src/generate_figures.py`;
-output `figures/verification_gas.pdf`.
+**Figure 2.** Estimated total gas per credential (gas units, vertical axis)
+against the number of paid checks q per credential (count, horizontal axis) at
+n = 128; one line per method and revocation fraction. Ordinary verification is a
+free read-only call and spends no gas. The paid checks are hypothetical: they
+model a verifier that pays for each check.
+X: q in {0, 1, 10}, linear scale. Y: C_write + q × `verify_estimate_gas`, where
+C_write is `write_gas_per_credential`, linear scale. Colour and line style give
+the method; the hollow marker gives r. Points are the mean over repeats; error
+bars are the sample standard deviation (n - 1 denominator). Script:
+`src/generate_figures.py`; output `figures/paid_check_sensitivity.pdf`.
 
 **Supplementary Figure.** Local PyEVM verification call duration versus batch
 size. X: count, log2 scale. Y: mean of repeat-level median call durations, ms.
