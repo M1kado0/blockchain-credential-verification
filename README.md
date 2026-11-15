@@ -40,9 +40,6 @@ pdflatex -interaction=nonstopmode -halt-on-error -output-directory=docs docs/pro
 ```
 
 Alternatively upload `docs/proposal.tex` to Overleaf and compile using pdfLaTeX.
-The proposed Python 3.12 / Solidity 0.8.24 runtime is not installed by this commit.
-Pinned experiment dependencies and exact run commands will accompany the baseline.
-
 Run from a clean clone (Python 3.12, Node.js 20 or newer):
 
 ```bash
@@ -54,6 +51,16 @@ npm run compile
 python -m pytest tests -q
 python -m src.demo
 ```
+
+Reproduce the full benchmark and figures from the same clone (no arguments runs the
+full workload in [the protocol](docs/EXPERIMENT_PROTOCOL.md); expect a long run):
+
+```bash
+python -m src.benchmark              # writes data/raw/benchmark.csv and .metadata.json
+python -m src.generate_figures       # writes figures/*.pdf and figures/summary.csv
+```
+
+A fast pilot uses `python -m src.benchmark --sizes 1 3 7 8 --fractions 0 0.01 0.10 0.50 --repeats 2`.
 
 ## Next contribution
 

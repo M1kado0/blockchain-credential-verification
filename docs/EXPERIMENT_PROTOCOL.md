@@ -15,7 +15,9 @@ does not claim to establish a previously unstudied research gap.
 - Synthetic documents, salted SHA-256 commitments, random 32-byte identifiers.
 - Seed 42 for Python and NumPy; deterministic generation for synthetic inputs.
   Actual document packaging uses cryptographic randomness.
-- Batch sizes 1, 8, 32 and 128; three independent deployments per size.
+- Batch sizes 1, 3, 7, 8, 31, 32, 127, 128 and 512; revocation fractions 0, 0.01,
+  0.10 and 0.50; five independent repeats per configuration, each with fresh
+  deployments. Both methods run in every configuration.
 - Twenty valid verification calls per method per repeat, after three warm-ups.
 - Both methods issue exactly the same set of credentials under the same issuer.
 - All valid generated credentials are checked; one byte-modified document and
@@ -113,7 +115,8 @@ versions are recorded, and claims apply to that execution environment only.
 
 The experiment measures one valid proof path per batch for gas and timing.
 Odd trees duplicate final siblings; test coverage includes non-power-of-two sizes.
-The default benchmark sizes are powers of two. Scaling to thousands of records,
+The default benchmark sizes include both powers of two and odd or non-power-of-two
+sizes (3, 7, 31, 127). Scaling to thousands of records,
 external wallets, permissioned networks, RPC load, malicious institutions, key
 rotation, real identity validation and national adoption remain unmeasured.
 
