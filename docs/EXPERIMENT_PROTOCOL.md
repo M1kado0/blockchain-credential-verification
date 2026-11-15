@@ -55,7 +55,9 @@ can change timestamps but timestamps are not used by these contracts.
   (the admin's `setIssuer` receipt) are recorded per method in their own columns.
   They are never added into `issue_total_gas` or C_write.
 - Proof bytes: number of 32-byte sibling hashes, excluding ABI overhead.
-- Tree construction time: leaves + complete Merkle tree, milliseconds.
+- Tree construction time: leaves + complete Merkle tree, milliseconds. Recorded as
+  0 for the individual method, where no tree exists; 0 means not applicable, not a
+  measured zero-duration build.
 
 ## Figure and table definitions, established before the experiment
 
@@ -101,7 +103,12 @@ bars are the sample standard deviation (n - 1 denominator). Script:
 **Supplementary Figure.** Local PyEVM verification call duration versus batch
 size. X: count, log2 scale. Y: mean of repeat-level median call durations, ms.
 Error bars: sample standard deviation of these repeat medians.
-Output `figures/local_call_latency.pdf`.
+Output `figures/local_call_latency.pdf`. Each point averages the repeat medians over
+all revocation fractions and repeats of that batch size and method.
+
+**Verification gas figure.** Y: `verify_estimate_gas` (simulated verification
+transaction estimate, gas units) against batch size, log2 scale, mean and sample
+standard deviation over repeats. Output `figures/verification_gas.pdf`.
 
 ## Threats to validity
 
