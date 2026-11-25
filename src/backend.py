@@ -1,12 +1,14 @@
 """Local HTTP back end for the credential demo. Standard library only. Chain state lives in this process."""
 import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from eth_tester.exceptions import TransactionFailed
 from .chain import setup, transact
-from .credentials import new_credential, commitment
+from .credentials import new_credential, commitment, leaf, MerkleTree
 
 DOCUMENT = b'SYNTHETIC credential: Example University; CS; 2026. NOT A REAL DIPLOMA.'
 SYNTHETIC_PREFIX = b'SYNTHETIC credential:'
 W3, ADMIN, ISSUER, ATTACKER, SINGLE, BATCH = setup()
+BATCH_TREES = {}
 
 
 def issue() -> dict:
@@ -16,13 +18,56 @@ def issue() -> dict:
     return {"id": package["id"], "salt": package["salt"], "issue_gas": receipt.gasUsed}
 
 
-def verify(body: dict) -> dict:
-    document = body["document"].encode()
+def synthetic(document: bytes) -> bytes:
     if not document.startswith(SYNTHETIC_PREFIX):
         raise ValueError("only synthetic documents are accepted")
-    cid = bytes.fromhex(body["id"])
-    digest = commitment(document, bytes.fromhex(body["salt"]))
-    return {"valid": SINGLE.functions.verify(cid, digest).call()}
+    return document
+
+
+def single_valid(cid: bytes, salt: bytes, document: bytes) -> bool:
+    digest = commitment(synthetic(document), salt)
+    return SINGLE.functions.verify(cid, digest).call()
+
+
+def verify(body: dict) -> dict:
+    return {"valid": single_valid(bytes.fromhex(body["id"]), bytes.fromhex(body["salt"]),
+                                  body["document"].encode())}
+
+
+def tamper(body: dict) -> dict:
+    document = synthetic(body["document"].encode())
+    changed = document[:-1] + bytes([document[-1] ^ 1])
+    return {"valid": single_valid(bytes.fromhex(body["id"]), bytes.fromhex(body["salt"]), changed)}
+
+
+def revoke(body: dict) -> dict:
+    receipt = transact(W3, SINGLE.functions.revoke(bytes.fromhex(body["id"])), ISSUER)
+    return {"revoke_gas": receipt.gasUsed}
+
+
+def batch_issue() -> dict:
+    package = new_credential(DOCUMENT)
+    cid, salt, digest = [bytes.fromhex(package[k]) for k in ("id", "salt", "commitment")]
+    batch_id = (len(BATCH_TREES) + 1).to_bytes(32, "big")
+    tree = MerkleTree([leaf(ISSUER, batch_id, cid, digest)])
+    receipt = transact(W3, BATCH.functions.issueBatch(batch_id, tree.root), ISSUER)
+    BATCH_TREES[batch_id.hex()] = tree
+    return {"id": package["id"], "salt": package["salt"], "batch_id": batch_id.hex(),
+            "batch_issue_gas": receipt.gasUsed}
+
+
+def batch_verify(body: dict) -> dict:
+    tree = BATCH_TREES[body["batch_id"]]
+    digest = commitment(synthetic(body["document"].encode()), bytes.fromhex(body["salt"]))
+    proof = tree.proof(0)
+    return {"valid": BATCH.functions.verify(bytes.fromhex(body["batch_id"]), bytes.fromhex(body["id"]),
+                                            digest, proof).call()}
+
+
+def batch_revoke(body: dict) -> dict:
+    receipt = transact(W3, BATCH.functions.revokeCredential(bytes.fromhex(body["batch_id"]),
+                                                            bytes.fromhex(body["id"])), ISSUER)
+    return {"revoke_gas": receipt.gasUsed}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -34,9 +79,19 @@ class Handler(BaseHTTPRequestHandler):
                 reply = issue()
             elif self.path == "/verify":
                 reply = verify(body)
+            elif self.path == "/tamper":
+                reply = tamper(body)
+            elif self.path == "/revoke":
+                reply = revoke(body)
+            elif self.path == "/batch/issue":
+                reply = batch_issue()
+            elif self.path == "/batch/verify":
+                reply = batch_verify(body)
+            elif self.path == "/batch/revoke":
+                reply = batch_revoke(body)
             else:
                 return self._send(404, {"error": "not found"})
-        except (KeyError, ValueError) as error:
+        except (KeyError, ValueError, RuntimeError, TransactionFailed) as error:
             return self._send(400, {"error": str(error)})
         self._send(200, reply)
 
