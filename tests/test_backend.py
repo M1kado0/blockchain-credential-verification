@@ -104,6 +104,40 @@ def test_revoke_twice_returns_400():
         server.server_close()
 
 
+def test_reset_invalidates_earlier_credential():
+    server = make_server("127.0.0.1", 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        port = server.server_address[1]
+        _, issued = post(port, "/issue", {})
+        reset_status, reset = post(port, "/reset", {})
+        assert reset_status == 200
+        assert key_fields(reset) == []
+        status, verified = post(port, "/verify",
+                                {"id": issued["id"], "salt": issued["salt"], "document": DOCUMENT})
+        assert status == 200
+        assert verified["valid"] is False
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_reset_clears_batch_trees():
+    server = make_server("127.0.0.1", 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        port = server.server_address[1]
+        _, batch = post(port, "/batch/issue", {})
+        assert post(port, "/reset", {})[0] == 200
+        status, _ = post(port, "/batch/verify",
+                         {"batch_id": batch["batch_id"], "id": batch["id"],
+                          "salt": batch["salt"], "document": DOCUMENT})
+        assert status == 400
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def test_verify_refuses_non_synthetic_document():
     server = make_server("127.0.0.1", 0)
     threading.Thread(target=server.serve_forever, daemon=True).start()

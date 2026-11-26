@@ -70,6 +70,13 @@ def batch_revoke(body: dict) -> dict:
     return {"revoke_gas": receipt.gasUsed}
 
 
+def reset() -> dict:
+    global W3, ADMIN, ISSUER, ATTACKER, SINGLE, BATCH
+    W3, ADMIN, ISSUER, ATTACKER, SINGLE, BATCH = setup()
+    BATCH_TREES.clear()
+    return {"reset": True}
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
@@ -89,6 +96,8 @@ class Handler(BaseHTTPRequestHandler):
                 reply = batch_verify(body)
             elif self.path == "/batch/revoke":
                 reply = batch_revoke(body)
+            elif self.path == "/reset":
+                reply = reset()
             else:
                 return self._send(404, {"error": "not found"})
         except (KeyError, ValueError, RuntimeError, TransactionFailed) as error:
