@@ -138,6 +138,22 @@ def test_reset_clears_batch_trees():
         server.server_close()
 
 
+def test_get_root_serves_html_page():
+    server = make_server("127.0.0.1", 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        port = server.server_address[1]
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/") as response:
+            assert response.status == 200
+            assert response.headers["Content-Type"].startswith("text/html")
+            page = response.read().decode()
+        assert "local" in page
+        assert "synthetic" in page
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def test_verify_refuses_non_synthetic_document():
     server = make_server("127.0.0.1", 0)
     threading.Thread(target=server.serve_forever, daemon=True).start()

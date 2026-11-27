@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Credential demo: issue and verify</title>
+<style>
+body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; }
+h1 { font-size: 1.4rem; }
+h2 { font-size: 1.1rem; margin-top: 0; }
+.notice { background: #fff4d6; border: 1px solid #e0b84c; padding: 0.6rem 0.8rem; border-radius: 4px; }
+.panel { border: 1px solid #ccc; border-radius: 6px; padding: 1rem; margin: 1.2rem 0; }
+label { display: block; margin-top: 0.6rem; font-size: 0.9rem; }
+input, textarea { width: 100%; box-sizing: border-box; font-family: monospace; font-size: 0.85rem; padding: 0.4rem; }
+textarea { min-height: 4rem; }
+.tag { display: inline-block; background: #e8e8e8; font-size: 0.75rem; padding: 0.1rem 0.4rem; border-radius: 3px; margin-left: 0.4rem; }
+button { margin-top: 0.8rem; padding: 0.4rem 0.9rem; font-size: 0.9rem; }
+pre { background: #f5f5f5; padding: 0.6rem; overflow-x: auto; font-size: 0.85rem; }
+.result-valid { color: #1d6b2f; font-weight: bold; }
+.result-invalid { color: #a32020; font-weight: bold; }
+</style>
+</head>
+<body>
+<h1>Credential demo: issue and verify</h1>
+<p class="notice">The chain is local (a PyEVM chain in this server process) and all data is synthetic. Nothing here is a national service, and no Kazakhstan integration exists. The demo resets when the server restarts.</p>
+
+<div class="panel" id="issuance">
+  <h2>1. Issue</h2>
+  <p>Issues the synthetic demo document and returns the credential package the holder keeps.</p>
+  <button id="issue-button" type="button">Issue credential</button>
+  <div id="issue-result"></div>
+</div>
+
+<div class="panel" id="verification">
+  <h2>2. Verify</h2>
+  <label for="verify-id">Identifier</label>
+  <input id="verify-id" type="text" autocomplete="off">
+  <label for="verify-salt">Salt</label>
+  <input id="verify-salt" type="text" autocomplete="off">
+  <label for="verify-document">Document <span class="tag">SYNTHETIC</span></label>
+  <textarea id="verify-document" rows="3">SYNTHETIC credential: Example University; CS; 2026. NOT A REAL DIPLOMA.</textarea>
+  <button id="verify-button" type="button">Verify</button>
+  <div id="verify-result"></div>
+</div>
+
+<script>
+const DEMO_DOCUMENT = "SYNTHETIC credential: Example University; CS; 2026. NOT A REAL DIPLOMA.";
+
+function show(element, text, className) {
+  element.textContent = "";
+  const line = document.createElement("p");
+  line.textContent = text;
+  if (className) line.className = className;
+  element.appendChild(line);
+}
+
+async function post(path, body) {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const reply = await response.json();
+  return { status: response.status, reply };
+}
+
+document.getElementById("issue-button").addEventListener("click", async () => {
+  const result = document.getElementById("issue-result");
+  const { status, reply } = await post("/issue", {});
+  if (status !== 200) {
+    show(result, reply.error, "result-invalid");
+    return;
+  }
+  result.textContent = "";
+  const pre = document.createElement("pre");
+  pre.textContent =
+    "identifier: " + reply.id + "\n" +
+    "salt: " + reply.salt + "\n" +
+    "issuance gas: " + reply.issue_gas;
+  result.appendChild(pre);
+  document.getElementById("verify-id").value = reply.id;
+  document.getElementById("verify-salt").value = reply.salt;
+  document.getElementById("verify-document").value = DEMO_DOCUMENT;
+});
+
+document.getElementById("verify-button").addEventListener("click", async () => {
+  const result = document.getElementById("verify-result");
+  const body = {
+    id: document.getElementById("verify-id").value.trim(),
+    salt: document.getElementById("verify-salt").value.trim(),
+    document: document.getElementById("verify-document").value,
+  };
+  const { status, reply } = await post("/verify", body);
+  if (status !== 200) {
+    show(result, reply.error, "result-invalid");
+    return;
+  }
+  if (reply.valid) {
+    show(result, "valid", "result-valid");
+  } else {
+    show(result, "not valid: the document or salt does not match the issued credential", "result-invalid");
+  }
+});
+</script>
+</body>
+</html>

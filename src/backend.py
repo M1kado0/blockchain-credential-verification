@@ -1,10 +1,12 @@
 """Local HTTP back end for the credential demo. Standard library only. Chain state lives in this process."""
 import json
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from eth_tester.exceptions import TransactionFailed
 from .chain import setup, transact
 from .credentials import new_credential, commitment, leaf, MerkleTree
 
+PAGE = Path(__file__).resolve().parent.parent / "static" / "index.html"
 DOCUMENT = b'SYNTHETIC credential: Example University; CS; 2026. NOT A REAL DIPLOMA.'
 SYNTHETIC_PREFIX = b'SYNTHETIC credential:'
 W3, ADMIN, ISSUER, ATTACKER, SINGLE, BATCH = setup()
@@ -78,6 +80,16 @@ def reset() -> dict:
 
 
 class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path != "/":
+            return self._send(404, {"error": "not found"})
+        payload = PAGE.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
     def do_POST(self):
         try:
             length = int(self.headers.get("Content-Length", 0))
