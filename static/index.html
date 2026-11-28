@@ -26,8 +26,12 @@ pre { background: #f5f5f5; padding: 0.6rem; overflow-x: auto; font-size: 0.85rem
 <div class="panel" id="issuance">
   <h2>1. Issue</h2>
   <p>Issues the synthetic demo document and returns the credential package the holder keeps.</p>
+  <p><span class="tag">Individual method</span> one commitment per credential.</p>
+  <p><span class="tag">Batch method</span> one tree per batch, shown in the batch registry.</p>
   <button id="issue-button" type="button">Issue credential</button>
   <div id="issue-result"></div>
+  <button id="revoke-button" type="button">Revoke credential</button>
+  <div id="revoke-result"></div>
 </div>
 
 <div class="panel" id="verification">
@@ -42,8 +46,16 @@ pre { background: #f5f5f5; padding: 0.6rem; overflow-x: auto; font-size: 0.85rem
   <div id="verify-result"></div>
 </div>
 
+<div class="panel" id="tamper">
+  <h2>3. Tamper</h2>
+  <p>Flips the last byte of the document on the server and verifies the changed copy against the same identifier and salt.</p>
+  <button id="tamper-button" type="button">Tamper and verify</button>
+  <div id="tamper-result"></div>
+</div>
+
 <script>
 const DEMO_DOCUMENT = "SYNTHETIC credential: Example University; CS; 2026. NOT A REAL DIPLOMA.";
+let issuedId = null;
 
 function show(element, text, className) {
   element.textContent = "";
@@ -77,9 +89,28 @@ document.getElementById("issue-button").addEventListener("click", async () => {
     "salt: " + reply.salt + "\n" +
     "issuance gas: " + reply.issue_gas;
   result.appendChild(pre);
+  issuedId = reply.id;
+  document.getElementById("revoke-result").textContent = "";
   document.getElementById("verify-id").value = reply.id;
   document.getElementById("verify-salt").value = reply.salt;
   document.getElementById("verify-document").value = DEMO_DOCUMENT;
+});
+
+document.getElementById("revoke-button").addEventListener("click", async () => {
+  const result = document.getElementById("revoke-result");
+  if (issuedId === null) {
+    show(result, "Issue a credential first.", "result-invalid");
+    return;
+  }
+  const { status, reply } = await post("/revoke", { id: issuedId });
+  if (status !== 200) {
+    show(result, reply.error, "result-invalid");
+    return;
+  }
+  const pre = document.createElement("pre");
+  pre.textContent = "revocation gas: " + reply.revoke_gas;
+  result.textContent = "";
+  result.appendChild(pre);
 });
 
 document.getElementById("verify-button").addEventListener("click", async () => {
@@ -97,7 +128,26 @@ document.getElementById("verify-button").addEventListener("click", async () => {
   if (reply.valid) {
     show(result, "valid", "result-valid");
   } else {
-    show(result, "not valid: the document or salt does not match the issued credential", "result-invalid");
+    show(result, "not valid: the credential is revoked, or the document or salt does not match the issued credential", "result-invalid");
+  }
+});
+
+document.getElementById("tamper-button").addEventListener("click", async () => {
+  const result = document.getElementById("tamper-result");
+  const body = {
+    id: document.getElementById("verify-id").value.trim(),
+    salt: document.getElementById("verify-salt").value.trim(),
+    document: DEMO_DOCUMENT,
+  };
+  const { status, reply } = await post("/tamper", body);
+  if (status !== 200) {
+    show(result, reply.error, "result-invalid");
+    return;
+  }
+  if (reply.valid) {
+    show(result, "valid: the changed document was accepted, which should not happen", "result-valid");
+  } else {
+    show(result, "not valid: one flipped byte changes the commitment, so it no longer matches the issued credential", "result-invalid");
   }
 });
 </script>
