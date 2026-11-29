@@ -140,6 +140,7 @@ def test_metadata_has_every_required_field(tmp_path):
     for key in ['seed', 'sizes', 'fractions', 'repeats', 'queries', 'compiler_settings',
                 'packages', 'platform', 'source_sha256', 'git_revision', 'csv_sha256']:
         assert key in meta, key
-    head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=benchmark.ROOT, text=True).strip()
-    assert meta['git_revision'] == head
+    if (benchmark.ROOT / '.git').exists():
+        head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=benchmark.ROOT, text=True).strip()
+        assert meta['git_revision'] == head
     assert meta['csv_sha256'] == hashlib.sha256(out.read_bytes()).hexdigest()
