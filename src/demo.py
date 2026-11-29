@@ -1,24 +1,22 @@
 """Run an end-to-end synthetic issuance, tampering and revocation demonstration."""
 import json
-from .chain import setup, transact
-from .credentials import new_credential, commitment, leaf, MerkleTree
+from .lifecycle import Chain
 
 
 def run_lifecycle(document):
-    w3, admin, issuer, attacker, single, batch = setup()
-    package = new_credential(document)
-    cid, salt, digest = [bytes.fromhex(package[k]) for k in ("id", "salt", "commitment")]
-    receipt = transact(w3, single.functions.issue(cid, digest), issuer)
-    valid = single.functions.verify(cid, commitment(document, salt)).call()
-    tampered = single.functions.verify(cid, commitment(document + b' altered', salt)).call()
-    transact(w3, single.functions.revoke(cid), issuer)
-    revoked = single.functions.verify(cid, digest).call()
-    batch_id = bytes.fromhex('01' * 32)
-    tree = MerkleTree([leaf(issuer, batch_id, cid, digest)])
-    batch_receipt = transact(w3, batch.functions.issueBatch(batch_id, tree.root), issuer)
-    batch_valid = batch.functions.verify(batch_id, cid, digest, tree.proof(0)).call()
-    transact(w3, batch.functions.revokeCredential(batch_id, cid), issuer)
-    batch_revoked = batch.functions.verify(batch_id, cid, digest, tree.proof(0)).call()
+    chain = Chain()
+    package, single_issue_gas = chain.issue(document)
+    cid, salt = bytes.fromhex(package["id"]), bytes.fromhex(package["salt"])
+    valid = chain.verify(cid, salt, document)
+    tampered = chain.tamper(cid, salt, document)
+    chain.revoke(cid)
+    revoked = chain.verify(cid, salt, document)
+    batch_cid_hex, batch_salt_hex, batch_id_hex, batch_issue_gas = chain.batch_issue(document)
+    batch_id, batch_cid = bytes.fromhex(batch_id_hex), bytes.fromhex(batch_cid_hex)
+    batch_salt = bytes.fromhex(batch_salt_hex)
+    batch_valid = chain.batch_verify(batch_id, batch_cid, batch_salt, document)
+    chain.batch_revoke(batch_id, batch_cid)
+    batch_revoked = chain.batch_verify(batch_id, batch_cid, batch_salt, document)
     outcomes = {"valid": valid, "tampered": tampered, "revoked": revoked,
                 "batch_valid": batch_valid, "batch_revoked": batch_revoked}
     expected = {"valid": True, "tampered": False, "revoked": False,
@@ -26,10 +24,10 @@ def run_lifecycle(document):
     for name, want in expected.items():
         if outcomes[name] != want:
             raise AssertionError(f"{name}: expected {want}, got {outcomes[name]}")
-    return {"single_registry": single.address, "batch_registry": batch.address,
-        "issuer": issuer, "valid": valid, "tampered": tampered, "revoked": revoked,
+    return {"single_registry": chain.single.address, "batch_registry": chain.batch.address,
+        "issuer": chain.issuer, "valid": valid, "tampered": tampered, "revoked": revoked,
         "batch_valid": batch_valid, "batch_revoked": batch_revoked,
-        "single_issue_gas": receipt.gasUsed, "batch_issue_gas": batch_receipt.gasUsed}
+        "single_issue_gas": single_issue_gas, "batch_issue_gas": batch_issue_gas}
 
 
 def main():

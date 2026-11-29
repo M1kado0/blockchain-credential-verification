@@ -24,9 +24,15 @@ pre { background: #f5f5f5; padding: 0.6rem; overflow-x: auto; font-size: 0.85rem
 <p class="notice">The chain is local (a PyEVM chain in this server process) and all data is synthetic. Nothing here is a national service, and no Kazakhstan integration exists. The demo resets when the server restarts.</p>
 <p><button id="reset-button" type="button">Reset chain</button></p>
 
+<fieldset class="panel" id="kind">
+  <legend>Example document</legend>
+  <label><input type="radio" name="kind" value="text" checked> Text</label>
+  <label><input type="radio" name="kind" value="pdf"> PDF example</label>
+</fieldset>
+
 <div class="panel" id="issuance">
   <h2>1. Issue</h2>
-  <p>Issues the synthetic demo document and returns the credential package the holder keeps.</p>
+  <p>Issues the selected synthetic example and returns the credential package the holder keeps.</p>
   <p><span class="tag">Individual method</span> one commitment per credential.</p>
   <p><span class="tag">Batch method</span> one tree per batch, shown in the batch registry.</p>
   <button id="issue-button" type="button">Issue credential</button>
@@ -41,7 +47,7 @@ pre { background: #f5f5f5; padding: 0.6rem; overflow-x: auto; font-size: 0.85rem
   <input id="verify-id" type="text" autocomplete="off">
   <label for="verify-salt">Salt</label>
   <input id="verify-salt" type="text" autocomplete="off">
-  <label for="verify-document">Document <span class="tag">SYNTHETIC</span></label>
+  <label for="verify-document"><span id="document-name">Document</span> <span class="tag">SYNTHETIC</span></label>
   <textarea id="verify-document" rows="3">SYNTHETIC credential: Example University; CS; 2026. NOT A REAL DIPLOMA.</textarea>
   <button id="verify-button" type="button">Verify</button>
   <div id="verify-result"></div>
@@ -54,9 +60,35 @@ pre { background: #f5f5f5; padding: 0.6rem; overflow-x: auto; font-size: 0.85rem
   <div id="tamper-result"></div>
 </div>
 
+<div class="panel" id="batch">
+  <h2>4. Batch method</h2>
+  <p><span class="tag">Batch method</span> one tree per batch, shown in the batch registry.</p>
+  <button id="batch-issue-button" type="button">Batch issue</button>
+  <button id="batch-verify-button" type="button">Batch verify</button>
+  <button id="batch-revoke-button" type="button">Batch revoke</button>
+  <div id="batch-result"></div>
+</div>
+
 <script>
 const DEMO_DOCUMENT = "SYNTHETIC credential: Example University; CS; 2026. NOT A REAL DIPLOMA.";
 let issuedId = null;
+let batchId = null;
+let batchIssuedId = null;
+let batchSalt = null;
+
+function selectedKind() {
+  return document.querySelector('input[name="kind"]:checked').value;
+}
+
+function updateKind() {
+  const pdf = selectedKind() === "pdf";
+  document.getElementById("verify-document").disabled = pdf;
+  document.getElementById("document-name").textContent = pdf ? "synthetic-diploma.pdf" : "Document";
+}
+
+for (const radio of document.querySelectorAll('input[name="kind"]')) {
+  radio.addEventListener("change", updateKind);
+}
 
 function show(element, text, className) {
   element.textContent = "";
@@ -78,7 +110,7 @@ async function post(path, body) {
 
 document.getElementById("issue-button").addEventListener("click", async () => {
   const result = document.getElementById("issue-result");
-  const { status, reply } = await post("/issue", {});
+  const { status, reply } = await post("/issue", { kind: selectedKind() });
   if (status !== 200) {
     show(result, reply.error, "result-invalid");
     return;
@@ -120,6 +152,7 @@ document.getElementById("verify-button").addEventListener("click", async () => {
     id: document.getElementById("verify-id").value.trim(),
     salt: document.getElementById("verify-salt").value.trim(),
     document: document.getElementById("verify-document").value,
+    kind: selectedKind(),
   };
   const { status, reply } = await post("/verify", body);
   if (status !== 200) {
@@ -136,11 +169,17 @@ document.getElementById("verify-button").addEventListener("click", async () => {
 document.getElementById("reset-button").addEventListener("click", async () => {
   await post("/reset", {});
   issuedId = null;
-  for (const id of ["issue-result", "revoke-result", "tamper-result", "verify-result"]) {
+  batchId = null;
+  batchIssuedId = null;
+  batchSalt = null;
+  for (const id of ["issue-result", "revoke-result", "tamper-result", "verify-result", "batch-result"]) {
     document.getElementById(id).textContent = "";
   }
   document.getElementById("verify-id").value = "";
   document.getElementById("verify-salt").value = "";
+  document.querySelector('input[name="kind"][value="text"]').checked = true;
+  document.getElementById("verify-document").value = DEMO_DOCUMENT;
+  updateKind();
 });
 
 document.getElementById("tamper-button").addEventListener("click", async () => {
@@ -149,6 +188,7 @@ document.getElementById("tamper-button").addEventListener("click", async () => {
     id: document.getElementById("verify-id").value.trim(),
     salt: document.getElementById("verify-salt").value.trim(),
     document: DEMO_DOCUMENT,
+    kind: selectedKind(),
   };
   const { status, reply } = await post("/tamper", body);
   if (status !== 200) {
@@ -160,6 +200,71 @@ document.getElementById("tamper-button").addEventListener("click", async () => {
   } else {
     show(result, "not valid: one flipped byte changes the commitment, so it no longer matches the issued credential", "result-invalid");
   }
+});
+
+document.getElementById("batch-issue-button").addEventListener("click", async () => {
+  const result = document.getElementById("batch-result");
+  const { status, reply } = await post("/batch/issue", { kind: selectedKind() });
+  if (status !== 200) {
+    show(result, reply.error, "result-invalid");
+    return;
+  }
+  result.textContent = "";
+  const pre = document.createElement("pre");
+  pre.textContent =
+    "identifier: " + reply.id + "\n" +
+    "salt: " + reply.salt + "\n" +
+    "batch id: " + reply.batch_id + "\n" +
+    "batch issue gas: " + reply.batch_issue_gas;
+  result.appendChild(pre);
+  batchId = reply.batch_id;
+  batchIssuedId = reply.id;
+  batchSalt = reply.salt;
+});
+
+document.getElementById("batch-verify-button").addEventListener("click", async () => {
+  const result = document.getElementById("batch-result");
+  if (batchId === null) {
+    show(result, "Issue a batch credential first.", "result-invalid");
+    return;
+  }
+  const kind = selectedKind();
+  const body = {
+    batch_id: batchId,
+    id: batchIssuedId,
+    salt: batchSalt,
+    kind: kind,
+  };
+  if (kind === "text") {
+    body.document = document.getElementById("verify-document").value;
+  }
+  const { status, reply } = await post("/batch/verify", body);
+  if (status !== 200) {
+    show(result, reply.error, "result-invalid");
+    return;
+  }
+  if (reply.valid) {
+    show(result, "valid", "result-valid");
+  } else {
+    show(result, "not valid: the credential is revoked, or the document or salt does not match the issued credential", "result-invalid");
+  }
+});
+
+document.getElementById("batch-revoke-button").addEventListener("click", async () => {
+  const result = document.getElementById("batch-result");
+  if (batchId === null) {
+    show(result, "Issue a batch credential first.", "result-invalid");
+    return;
+  }
+  const { status, reply } = await post("/batch/revoke", { batch_id: batchId, id: batchIssuedId });
+  if (status !== 200) {
+    show(result, reply.error, "result-invalid");
+    return;
+  }
+  const pre = document.createElement("pre");
+  pre.textContent = "revocation gas: " + reply.revoke_gas;
+  result.textContent = "";
+  result.appendChild(pre);
 });
 </script>
 </body>

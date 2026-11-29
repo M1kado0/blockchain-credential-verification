@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-import src.demo
+import src.lifecycle
 from src.demo import run_lifecycle, main
 
 DOCUMENT = b'SYNTHETIC credential: Example University; CS; 2026. NOT A REAL DIPLOMA.'
@@ -21,7 +21,7 @@ def test_lifecycle_outcomes_for_synthetic_document():
 
 
 def test_lifecycle_raises_when_an_outcome_is_wrong(monkeypatch):
-    monkeypatch.setattr(src.demo, "commitment", lambda document, salt: bytes(32))
+    monkeypatch.setattr(src.lifecycle, "commitment", lambda document, salt: bytes(32))
     with pytest.raises(AssertionError):
         run_lifecycle(DOCUMENT)
 

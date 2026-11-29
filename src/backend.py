@@ -3,21 +3,26 @@ import json
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from eth_tester.exceptions import TransactionFailed
-from .chain import setup, transact
-from .credentials import new_credential, commitment, leaf, MerkleTree
+from .lifecycle import Chain
 
-PAGE = Path(__file__).resolve().parent.parent / "static" / "index.html"
+ROOT = Path(__file__).resolve().parent.parent
+PAGE = ROOT / "static" / "index.html"
+PDF_EXAMPLE = ROOT / "data" / "synthetic-diploma.pdf"
 DOCUMENT = b'SYNTHETIC credential: Example University; CS; 2026. NOT A REAL DIPLOMA.'
-SYNTHETIC_PREFIX = b'SYNTHETIC credential:'
-W3, ADMIN, ISSUER, ATTACKER, SINGLE, BATCH = setup()
-BATCH_TREES = {}
+CHAIN = Chain()
 
 
-def issue() -> dict:
-    package = new_credential(DOCUMENT)
-    cid, salt, digest = [bytes.fromhex(package[k]) for k in ("id", "salt", "commitment")]
-    receipt = transact(W3, SINGLE.functions.issue(cid, digest), ISSUER)
-    return {"id": package["id"], "salt": package["salt"], "issue_gas": receipt.gasUsed}
+def document_bytes(kind: str) -> bytes:
+    if kind == "text":
+        return DOCUMENT
+    if kind == "pdf":
+        return PDF_EXAMPLE.read_bytes()
+    raise ValueError(f"unknown kind: {kind}")
+
+
+def issue(body: dict) -> dict:
+    package, issue_gas = CHAIN.issue(document_bytes(body.get("kind", "text")))
+    return {"id": package["id"], "salt": package["salt"], "issue_gas": issue_gas}
 
 
 def field(body: dict, name: str) -> str:
@@ -27,62 +32,54 @@ def field(body: dict, name: str) -> str:
     return value
 
 
-def synthetic(document: bytes) -> bytes:
-    if not document.startswith(SYNTHETIC_PREFIX):
-        raise ValueError("only synthetic documents are accepted")
-    return document
+def demo_text(document: bytes) -> bool:
+    if document == DOCUMENT:
+        return True
+    return len(document) == len(DOCUMENT) and sum(a != b for a, b in zip(document, DOCUMENT)) == 1
 
 
-def single_valid(cid: bytes, salt: bytes, document: bytes) -> bool:
-    digest = commitment(synthetic(document), salt)
-    return SINGLE.functions.verify(cid, digest).call()
+def checked_document(body: dict) -> bytes:
+    kind = body.get("kind", "text")
+    if kind == "text":
+        document = field(body, "document").encode()
+        if not demo_text(document):
+            raise ValueError("only the demo document, or one byte changed from it, is accepted")
+        return document
+    return document_bytes(kind)
 
 
 def verify(body: dict) -> dict:
-    return {"valid": single_valid(bytes.fromhex(field(body, "id")), bytes.fromhex(field(body, "salt")),
-                                  field(body, "document").encode())}
+    return {"valid": CHAIN.verify(bytes.fromhex(field(body, "id")), bytes.fromhex(field(body, "salt")),
+                                  checked_document(body))}
 
 
 def tamper(body: dict) -> dict:
-    document = synthetic(field(body, "document").encode())
-    changed = document[:-1] + bytes([document[-1] ^ 1])
-    return {"valid": single_valid(bytes.fromhex(field(body, "id")), bytes.fromhex(field(body, "salt")), changed)}
+    return {"valid": CHAIN.tamper(bytes.fromhex(field(body, "id")), bytes.fromhex(field(body, "salt")),
+                                  document_bytes(body.get("kind", "text")))}
 
 
 def revoke(body: dict) -> dict:
-    receipt = transact(W3, SINGLE.functions.revoke(bytes.fromhex(field(body, "id"))), ISSUER)
-    return {"revoke_gas": receipt.gasUsed}
+    return {"revoke_gas": CHAIN.revoke(bytes.fromhex(field(body, "id")))}
 
 
-def batch_issue() -> dict:
-    package = new_credential(DOCUMENT)
-    cid, salt, digest = [bytes.fromhex(package[k]) for k in ("id", "salt", "commitment")]
-    batch_id = (len(BATCH_TREES) + 1).to_bytes(32, "big")
-    tree = MerkleTree([leaf(ISSUER, batch_id, cid, digest)])
-    receipt = transact(W3, BATCH.functions.issueBatch(batch_id, tree.root), ISSUER)
-    BATCH_TREES[batch_id.hex()] = tree
-    return {"id": package["id"], "salt": package["salt"], "batch_id": batch_id.hex(),
-            "batch_issue_gas": receipt.gasUsed}
+def batch_issue(body: dict) -> dict:
+    cid, salt, batch_id, gas = CHAIN.batch_issue(document_bytes(body.get("kind", "text")))
+    return {"id": cid, "salt": salt, "batch_id": batch_id, "batch_issue_gas": gas}
 
 
 def batch_verify(body: dict) -> dict:
-    tree = BATCH_TREES[field(body, "batch_id")]
-    digest = commitment(synthetic(field(body, "document").encode()), bytes.fromhex(field(body, "salt")))
-    proof = tree.proof(0)
-    return {"valid": BATCH.functions.verify(bytes.fromhex(field(body, "batch_id")),
-                                            bytes.fromhex(field(body, "id")), digest, proof).call()}
+    return {"valid": CHAIN.batch_verify(bytes.fromhex(field(body, "batch_id")), bytes.fromhex(field(body, "id")),
+                                        bytes.fromhex(field(body, "salt")), checked_document(body))}
 
 
 def batch_revoke(body: dict) -> dict:
-    receipt = transact(W3, BATCH.functions.revokeCredential(bytes.fromhex(field(body, "batch_id")),
-                                                            bytes.fromhex(field(body, "id"))), ISSUER)
-    return {"revoke_gas": receipt.gasUsed}
+    return {"revoke_gas": CHAIN.batch_revoke(bytes.fromhex(field(body, "batch_id")),
+                                             bytes.fromhex(field(body, "id")))}
 
 
 def reset() -> dict:
-    global W3, ADMIN, ISSUER, ATTACKER, SINGLE, BATCH
-    W3, ADMIN, ISSUER, ATTACKER, SINGLE, BATCH = setup()
-    BATCH_TREES.clear()
+    global CHAIN
+    CHAIN = Chain()
     return {"reset": True}
 
 
@@ -104,7 +101,7 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(body, dict):
                 raise ValueError("body must be a JSON object")
             if self.path == "/issue":
-                reply = issue()
+                reply = issue(body)
             elif self.path == "/verify":
                 reply = verify(body)
             elif self.path == "/tamper":
@@ -112,7 +109,7 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/revoke":
                 reply = revoke(body)
             elif self.path == "/batch/issue":
-                reply = batch_issue()
+                reply = batch_issue(body)
             elif self.path == "/batch/verify":
                 reply = batch_verify(body)
             elif self.path == "/batch/revoke":

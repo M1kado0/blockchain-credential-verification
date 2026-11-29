@@ -201,3 +201,119 @@ def test_verify_refuses_non_synthetic_document():
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_verify_refuses_forged_text_with_synthetic_prefix():
+    server = make_server("127.0.0.1", 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        port = server.server_address[1]
+        _, issued = post(port, "/issue", {})
+        forged = "SYNTHETIC credential: Forged Registry; MD; 1999. A REAL DIPLOMA, FORGED."
+        status, reply = post(port, "/verify",
+                             {"id": issued["id"], "salt": issued["salt"], "document": forged})
+        assert status == 400
+        assert "error" in reply
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_tamper_accepts_text_one_byte_away_and_reports_not_valid():
+    server = make_server("127.0.0.1", 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        port = server.server_address[1]
+        _, issued = post(port, "/issue", {})
+        one_byte_away = DOCUMENT.replace("Example", "Exampld")
+        status, tampered = post(port, "/tamper",
+                                {"id": issued["id"], "salt": issued["salt"], "document": one_byte_away})
+        assert status == 200
+        assert tampered["valid"] is False
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_issue_then_verify_pdf_example():
+    server = make_server("127.0.0.1", 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        port = server.server_address[1]
+        issue_status, issued = post(port, "/issue", {"kind": "pdf"})
+        assert issue_status == 200
+        verify_status, verified = post(port, "/verify",
+                                       {"id": issued["id"], "salt": issued["salt"], "kind": "pdf"})
+        assert verify_status == 200
+        assert verified["valid"] is True
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_tamper_pdf_example_is_not_valid():
+    server = make_server("127.0.0.1", 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        port = server.server_address[1]
+        _, issued = post(port, "/issue", {"kind": "pdf"})
+        tamper_status, tampered = post(port, "/tamper",
+                                       {"id": issued["id"], "salt": issued["salt"], "kind": "pdf"})
+        assert tamper_status == 200
+        assert tampered["valid"] is False
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_unknown_kind_returns_400():
+    server = make_server("127.0.0.1", 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        port = server.server_address[1]
+        status, reply = post(port, "/issue", {"kind": "docx"})
+        assert status == 400
+        assert "error" in reply
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_get_root_page_offers_pdf_example():
+    server = make_server("127.0.0.1", 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        port = server.server_address[1]
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/") as response:
+            page = response.read().decode()
+        assert "PDF" in page
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_get_root_page_has_batch_buttons():
+    server = make_server("127.0.0.1", 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        port = server.server_address[1]
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/") as response:
+            page = response.read().decode()
+        for element_id in ("batch-issue-button", "batch-verify-button", "batch-revoke-button"):
+            assert element_id in page
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_get_root_page_has_reset_button():
+    server = make_server("127.0.0.1", 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        port = server.server_address[1]
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/") as response:
+            page = response.read().decode()
+        assert "reset-button" in page
+    finally:
+        server.shutdown()
+        server.server_close()
