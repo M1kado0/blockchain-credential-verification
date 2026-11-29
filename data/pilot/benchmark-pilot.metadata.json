@@ -1,0 +1,60 @@
+{
+  "created_utc": "2026-11-29T18:11:01.954384+00:00",
+  "seed": 42,
+  "sizes": [
+    1,
+    3,
+    7,
+    8
+  ],
+  "fractions": [
+    0.0,
+    0.01,
+    0.1,
+    0.5
+  ],
+  "repeats": 2,
+  "queries": 20,
+  "backend": "EthereumTester/PyEVM",
+  "platform": "macOS-26.6-arm64-arm-64bit",
+  "python": "3.12.13",
+  "compiler": "0.8.24+commit.e11b9ed9.Emscripten.clang",
+  "compiler_settings": {
+    "optimizer": {
+      "enabled": true,
+      "runs": 200
+    },
+    "evmVersion": "shanghai",
+    "outputSelection": {
+      "*": {
+        "*": [
+          "abi",
+          "evm.bytecode.object",
+          "evm.deployedBytecode.object"
+        ]
+      }
+    }
+  },
+  "packages": {
+    "web3": "7.13.0",
+    "eth-tester": "0.13.0b1",
+    "py-evm": "0.12.1b1",
+    "numpy": "2.2.6"
+  },
+  "source_sha256": {
+    "src/__init__.py": "a3e759305fad5349abf807a1bfe5655d0d0e65aa23d6403511f059f28f425e07",
+    "src/backend.py": "5bf68f9691c850b1e20ff98885f93fa14d40af5fdc2f2fc4b3981e8defd723ad",
+    "src/benchmark.py": "a03b748d83bf794d002c6a341b03b50fd12b75daf3acb8ade77191453e3e1a1f",
+    "src/chain.py": "78c5c3fbe3deb8d4f0a7eea7225148e0c9872a4a08d3c49cd8eaf5c3b728fc8d",
+    "src/cli.py": "50eb43cbcafe779630e0797bfec51b7903feb9bbee4d0576a434cfcb269e2082",
+    "src/contracts/BatchCredentialRegistry.sol": "36fd365be6434c38028e7eabffeb25be59c2382544f6fcadde473158276a7344",
+    "src/contracts/CredentialRegistry.sol": "4aa19ca1a5f2eb5908dcb7a144499f5b53354bc47e645b0d1e1146a1dfd0ecae",
+    "src/contracts/IssuerAuthority.sol": "585a7b4552f948851468ba23a551dd99e7e123b4ccde49f0c71ea47b8188c4b5",
+    "src/credentials.py": "4d63cc251971a0c810a8226409bca035f0bd1e9fafb3a80f8106d086e5e5a529",
+    "src/demo.py": "2e802b02df696c301237304c747d8277bdbe158998e976a32e590020e84d3fc0",
+    "src/generate_figures.py": "2aac2e8131c78dea28d84d2de3108601bd8ee178fc93450944ffa435391027fc",
+    "src/lifecycle.py": "ed874c784057654f7eb0bb0382dcb2adbb2f08dc94084ef79ee4f617052c31aa"
+  },
+  "git_revision": "f3c242dd0d78e9ba537c8a4285fd76993689a557",
+  "csv_sha256": "5f90260c44b6e938538d2e674b4199b969db6bc7deeef951c447501d039493f1"
+}
