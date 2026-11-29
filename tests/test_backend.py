@@ -189,6 +189,27 @@ def test_verify_malformed_json_returns_400(body):
         server.server_close()
 
 
+def test_post_requires_json_content_type_and_bounded_body():
+    server = make_server("127.0.0.1", 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        port = server.server_address[1]
+        request = urllib.request.Request(f"http://127.0.0.1:{port}/issue", data=b"{}",
+                                         headers={"Content-Type": "text/plain"}, method="POST")
+        with pytest.raises(urllib.error.HTTPError) as error:
+            urllib.request.urlopen(request)
+        assert error.value.code == 415
+        big = json.dumps({"document": "x" * (65 * 1024)}).encode()
+        request = urllib.request.Request(f"http://127.0.0.1:{port}/verify", data=big,
+                                         headers={"Content-Type": "application/json"}, method="POST")
+        with pytest.raises(urllib.error.HTTPError) as error:
+            urllib.request.urlopen(request)
+        assert error.value.code == 413
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def test_verify_refuses_non_synthetic_document():
     server = make_server("127.0.0.1", 0)
     threading.Thread(target=server.serve_forever, daemon=True).start()

@@ -4,9 +4,10 @@ CSCI 435 Research Track, Nazarbayev University
 
 ## Current status
 
-Planning checkpoint prepared during Week 9. This repository contains the Stage 3
-proposal and implementation plan. The team's annotated bibliography exists outside
-this repository.
+The repository contains the contracts, the command-line demo, the benchmark scripts,
+and a local demo site (`uv run python -m src.backend`, then http://127.0.0.1:8000/).
+The paper is not written yet. The team's annotated bibliography exists outside this
+repository.
 
 ## Research question
 

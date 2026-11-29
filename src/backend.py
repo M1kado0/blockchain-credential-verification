@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PAGE = ROOT / "static" / "index.html"
 PDF_EXAMPLE = ROOT / "data" / "synthetic-diploma.pdf"
 DOCUMENT = b'SYNTHETIC credential: Example University; CS; 2026. NOT A REAL DIPLOMA.'
+MAX_BODY_BYTES = 64 * 1024
 CHAIN = Chain()
 
 
@@ -84,6 +85,8 @@ def reset() -> dict:
 
 
 class Handler(BaseHTTPRequestHandler):
+    timeout = 10
+
     def do_GET(self):
         if self.path != "/":
             return self._send(404, {"error": "not found"})
@@ -95,8 +98,12 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
     def do_POST(self):
+        if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
+            return self._send(415, {"error": "Content-Type must be application/json"})
         try:
             length = int(self.headers.get("Content-Length", 0))
+            if length > MAX_BODY_BYTES:
+                return self._send(413, {"error": "request body too large"})
             body = json.loads(self.rfile.read(length) or b"{}")
             if not isinstance(body, dict):
                 raise ValueError("body must be a JSON object")
