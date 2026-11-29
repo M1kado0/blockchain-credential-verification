@@ -19,6 +19,13 @@ def run_lifecycle(document):
     batch_valid = batch.functions.verify(batch_id, cid, digest, tree.proof(0)).call()
     transact(w3, batch.functions.revokeCredential(batch_id, cid), issuer)
     batch_revoked = batch.functions.verify(batch_id, cid, digest, tree.proof(0)).call()
+    outcomes = {"valid": valid, "tampered": tampered, "revoked": revoked,
+                "batch_valid": batch_valid, "batch_revoked": batch_revoked}
+    expected = {"valid": True, "tampered": False, "revoked": False,
+                "batch_valid": True, "batch_revoked": False}
+    for name, want in expected.items():
+        if outcomes[name] != want:
+            raise AssertionError(f"{name}: expected {want}, got {outcomes[name]}")
     return {"single_registry": single.address, "batch_registry": batch.address,
         "issuer": issuer, "valid": valid, "tampered": tampered, "revoked": revoked,
         "batch_valid": batch_valid, "batch_revoked": batch_revoked,
@@ -28,14 +35,11 @@ def run_lifecycle(document):
 def main():
     document = b'SYNTHETIC credential: Example University; CS; 2026. NOT A REAL DIPLOMA.'
     result = run_lifecycle(document)
-    valid, tampered, revoked = result["valid"], result["tampered"], result["revoked"]
-    batch_valid, batch_revoked = result["batch_valid"], result["batch_revoked"]
-    assert valid and not tampered and not revoked and batch_valid and not batch_revoked
     print(json.dumps({"backend": "local PyEVM", "single_registry": result["single_registry"],
         "batch_registry": result["batch_registry"], "issuer": result["issuer"],
-        "valid_document": valid, "tampered_document": tampered,
-        "revoked_document": revoked, "batch_valid": batch_valid,
-        "batch_after_revocation": batch_revoked,
+        "valid_document": result["valid"], "tampered_document": result["tampered"],
+        "revoked_document": result["revoked"], "batch_valid": result["batch_valid"],
+        "batch_after_revocation": result["batch_revoked"],
         "single_issue_gas": result["single_issue_gas"],
         "batch_issue_gas": result["batch_issue_gas"]}, indent=2))
 

@@ -52,6 +52,20 @@ def test_batch_proofs_and_revocation(env, size):
     assert not registry.functions.verify(batch_id, ids[-1], digest, tree.proof(size - 1)).call()
 
 
+def test_revocation_in_one_batch_does_not_affect_same_credential_in_another(env):
+    w3, admin, issuer, attacker, _, registry = env
+    first_batch, second_batch, cid, digest = b'b' * 32, b'c' * 32, b'i' * 32, b'h' * 32
+    first_tree = MerkleTree([leaf(issuer, first_batch, cid, digest)])
+    second_tree = MerkleTree([leaf(issuer, second_batch, cid, digest)])
+    transact(w3, registry.functions.issueBatch(first_batch, first_tree.root), issuer)
+    transact(w3, registry.functions.issueBatch(second_batch, second_tree.root), issuer)
+    assert registry.functions.verify(first_batch, cid, digest, first_tree.proof(0)).call()
+    assert registry.functions.verify(second_batch, cid, digest, second_tree.proof(0)).call()
+    transact(w3, registry.functions.revokeCredential(first_batch, cid), issuer)
+    assert not registry.functions.verify(first_batch, cid, digest, first_tree.proof(0)).call()
+    assert registry.functions.verify(second_batch, cid, digest, second_tree.proof(0)).call()
+
+
 def test_issuer_suspension_and_disabled_issuer_can_revoke(env):
     w3, admin, issuer, attacker, registry, _ = env
     cid, digest = b'i' * 32, b'h' * 32

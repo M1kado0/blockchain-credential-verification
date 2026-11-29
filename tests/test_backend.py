@@ -3,6 +3,8 @@ import threading
 import urllib.error
 import urllib.request
 
+import pytest
+
 from src.backend import make_server
 
 DOCUMENT = 'SYNTHETIC credential: Example University; CS; 2026. NOT A REAL DIPLOMA.'
@@ -163,6 +165,25 @@ def test_get_root_page_has_tamper_revoke_and_method_labels():
             page = response.read().decode()
         for word in ("Tamper", "Revoke", "Individual", "Batch"):
             assert word in page
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.mark.parametrize("body", [
+    [],
+    None,
+    {"id": 5, "salt": "00", "document": DOCUMENT},
+    {"id": "00", "salt": "00", "document": None},
+], ids=["list-body", "null-body", "integer-id", "null-document"])
+def test_verify_malformed_json_returns_400(body):
+    server = make_server("127.0.0.1", 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        port = server.server_address[1]
+        status, reply = post(port, "/verify", body)
+        assert status == 400
+        assert "error" in reply
     finally:
         server.shutdown()
         server.server_close()

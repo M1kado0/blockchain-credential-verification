@@ -20,6 +20,13 @@ def issue() -> dict:
     return {"id": package["id"], "salt": package["salt"], "issue_gas": receipt.gasUsed}
 
 
+def field(body: dict, name: str) -> str:
+    value = body.get(name)
+    if not isinstance(value, str):
+        raise ValueError(f"{name} must be a string")
+    return value
+
+
 def synthetic(document: bytes) -> bytes:
     if not document.startswith(SYNTHETIC_PREFIX):
         raise ValueError("only synthetic documents are accepted")
@@ -32,18 +39,18 @@ def single_valid(cid: bytes, salt: bytes, document: bytes) -> bool:
 
 
 def verify(body: dict) -> dict:
-    return {"valid": single_valid(bytes.fromhex(body["id"]), bytes.fromhex(body["salt"]),
-                                  body["document"].encode())}
+    return {"valid": single_valid(bytes.fromhex(field(body, "id")), bytes.fromhex(field(body, "salt")),
+                                  field(body, "document").encode())}
 
 
 def tamper(body: dict) -> dict:
-    document = synthetic(body["document"].encode())
+    document = synthetic(field(body, "document").encode())
     changed = document[:-1] + bytes([document[-1] ^ 1])
-    return {"valid": single_valid(bytes.fromhex(body["id"]), bytes.fromhex(body["salt"]), changed)}
+    return {"valid": single_valid(bytes.fromhex(field(body, "id")), bytes.fromhex(field(body, "salt")), changed)}
 
 
 def revoke(body: dict) -> dict:
-    receipt = transact(W3, SINGLE.functions.revoke(bytes.fromhex(body["id"])), ISSUER)
+    receipt = transact(W3, SINGLE.functions.revoke(bytes.fromhex(field(body, "id"))), ISSUER)
     return {"revoke_gas": receipt.gasUsed}
 
 
@@ -59,16 +66,16 @@ def batch_issue() -> dict:
 
 
 def batch_verify(body: dict) -> dict:
-    tree = BATCH_TREES[body["batch_id"]]
-    digest = commitment(synthetic(body["document"].encode()), bytes.fromhex(body["salt"]))
+    tree = BATCH_TREES[field(body, "batch_id")]
+    digest = commitment(synthetic(field(body, "document").encode()), bytes.fromhex(field(body, "salt")))
     proof = tree.proof(0)
-    return {"valid": BATCH.functions.verify(bytes.fromhex(body["batch_id"]), bytes.fromhex(body["id"]),
-                                            digest, proof).call()}
+    return {"valid": BATCH.functions.verify(bytes.fromhex(field(body, "batch_id")),
+                                            bytes.fromhex(field(body, "id")), digest, proof).call()}
 
 
 def batch_revoke(body: dict) -> dict:
-    receipt = transact(W3, BATCH.functions.revokeCredential(bytes.fromhex(body["batch_id"]),
-                                                            bytes.fromhex(body["id"])), ISSUER)
+    receipt = transact(W3, BATCH.functions.revokeCredential(bytes.fromhex(field(body, "batch_id")),
+                                                            bytes.fromhex(field(body, "id"))), ISSUER)
     return {"revoke_gas": receipt.gasUsed}
 
 
@@ -94,6 +101,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             length = int(self.headers.get("Content-Length", 0))
             body = json.loads(self.rfile.read(length) or b"{}")
+            if not isinstance(body, dict):
+                raise ValueError("body must be a JSON object")
             if self.path == "/issue":
                 reply = issue()
             elif self.path == "/verify":
