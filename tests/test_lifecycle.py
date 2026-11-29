@@ -24,3 +24,13 @@ def test_chain_methods_match_run_lifecycle_outcomes():
     assert revoked == expected["revoked"] is False
     assert batch_valid == expected["batch_valid"] is True
     assert batch_revoked == expected["batch_revoked"] is False
+
+
+def test_batch_verify_with_batch_proof_matches_server_tree():
+    chain = Chain()
+    batch_cid_hex, batch_salt_hex, batch_id_hex, _ = chain.batch_issue(DOCUMENT)
+    batch_id, batch_cid = bytes.fromhex(batch_id_hex), bytes.fromhex(batch_cid_hex)
+    batch_salt = bytes.fromhex(batch_salt_hex)
+    proof = chain.batch_proof(batch_id_hex)
+    assert chain.batch_verify(batch_id, batch_cid, batch_salt, DOCUMENT, proof) is True
+    assert chain.batch_verify(batch_id, batch_cid, batch_salt, DOCUMENT) is True

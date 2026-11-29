@@ -36,9 +36,15 @@ class Chain:
         self.batch_trees[batch_id.hex()] = tree
         return package["id"], package["salt"], batch_id.hex(), receipt.gasUsed
 
-    def batch_verify(self, batch_id, cid, salt, document):
+    def batch_proof(self, batch_id_hex):
+        return [value.hex() for value in self.batch_trees[batch_id_hex].proof(0)]
+
+    def batch_verify(self, batch_id, cid, salt, document, proof=None):
         digest = commitment(document, salt)
-        proof = self.batch_trees[batch_id.hex()].proof(0)
+        if proof is None:
+            proof = self.batch_trees[batch_id.hex()].proof(0)
+        else:
+            proof = [bytes.fromhex(value) for value in proof]
         return self.batch.functions.verify(batch_id, cid, digest, proof).call()
 
     def batch_revoke(self, batch_id, cid):

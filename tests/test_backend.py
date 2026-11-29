@@ -140,6 +140,63 @@ def test_reset_clears_batch_trees():
         server.server_close()
 
 
+def test_batch_issue_returns_proof_that_verifies():
+    server = make_server("127.0.0.1", 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        port = server.server_address[1]
+        status, batch = post(port, "/batch/issue", {})
+        assert status == 200
+        assert isinstance(batch["proof"], list)
+        status, verified = post(port, "/batch/verify",
+                                {"batch_id": batch["batch_id"], "id": batch["id"],
+                                 "salt": batch["salt"], "document": DOCUMENT, "proof": batch["proof"]})
+        assert status == 200
+        assert verified["valid"] is True
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_batch_verify_with_changed_proof_value_is_not_valid():
+    server = make_server("127.0.0.1", 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        port = server.server_address[1]
+        _, batch = post(port, "/batch/issue", {})
+        changed = batch["proof"] + ["01" * 32]
+        status, verified = post(port, "/batch/verify",
+                                {"batch_id": batch["batch_id"], "id": batch["id"],
+                                 "salt": batch["salt"], "document": DOCUMENT, "proof": changed})
+        assert status == 200
+        assert verified["valid"] is False
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.mark.parametrize("proof", [
+    "00",
+    ["00"],
+    ["g" * 64],
+    [5],
+], ids=["string", "short-hex", "non-hex", "integer"])
+def test_batch_verify_malformed_proof_returns_400(proof):
+    server = make_server("127.0.0.1", 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        port = server.server_address[1]
+        _, batch = post(port, "/batch/issue", {})
+        status, reply = post(port, "/batch/verify",
+                             {"batch_id": batch["batch_id"], "id": batch["id"],
+                              "salt": batch["salt"], "document": DOCUMENT, "proof": proof})
+        assert status == 400
+        assert "error" in reply
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def test_get_root_serves_html_page():
     server = make_server("127.0.0.1", 0)
     threading.Thread(target=server.serve_forever, daemon=True).start()

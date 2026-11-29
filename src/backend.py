@@ -1,5 +1,6 @@
 """Local HTTP back end for the credential demo. Standard library only. Chain state lives in this process."""
 import json
+import re
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from eth_tester.exceptions import TransactionFailed
@@ -10,6 +11,7 @@ PAGE = ROOT / "static" / "index.html"
 PDF_EXAMPLE = ROOT / "data" / "synthetic-diploma.pdf"
 DOCUMENT = b'SYNTHETIC credential: Example University; CS; 2026. NOT A REAL DIPLOMA.'
 MAX_BODY_BYTES = 64 * 1024
+HEX_32 = re.compile(r"[0-9a-fA-F]{64}")
 CHAIN = Chain()
 
 
@@ -65,12 +67,22 @@ def revoke(body: dict) -> dict:
 
 def batch_issue(body: dict) -> dict:
     cid, salt, batch_id, gas = CHAIN.batch_issue(document_bytes(body.get("kind", "text")))
-    return {"id": cid, "salt": salt, "batch_id": batch_id, "batch_issue_gas": gas}
+    return {"id": cid, "salt": salt, "batch_id": batch_id, "batch_issue_gas": gas, "proof": CHAIN.batch_proof(batch_id)}
+
+
+def proof_field(body: dict) -> list | None:
+    proof = body.get("proof")
+    if proof is None:
+        return None
+    if not isinstance(proof, list) or not all(isinstance(value, str) and HEX_32.fullmatch(value) for value in proof):
+        raise ValueError("proof must be a list of 64-character hex strings")
+    return proof
 
 
 def batch_verify(body: dict) -> dict:
     return {"valid": CHAIN.batch_verify(bytes.fromhex(field(body, "batch_id")), bytes.fromhex(field(body, "id")),
-                                        bytes.fromhex(field(body, "salt")), checked_document(body))}
+                                        bytes.fromhex(field(body, "salt")), checked_document(body),
+                                        proof_field(body))}
 
 
 def batch_revoke(body: dict) -> dict:

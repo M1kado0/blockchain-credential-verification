@@ -215,8 +215,14 @@ document.getElementById("batch-issue-button").addEventListener("click", async ()
     "identifier: " + reply.id + "\n" +
     "salt: " + reply.salt + "\n" +
     "batch id: " + reply.batch_id + "\n" +
-    "batch issue gas: " + reply.batch_issue_gas;
+    "batch issue gas: " + reply.batch_issue_gas + "\n" +
+    "proof nodes: " + reply.proof.length;
   result.appendChild(pre);
+  const proofPre = document.createElement("pre");
+  proofPre.textContent = reply.proof.length === 0
+    ? "proof: empty (one-leaf batch, the leaf is the root)"
+    : "proof:\n" + reply.proof.join("\n");
+  result.appendChild(proofPre);
   batchId = reply.batch_id;
   batchIssuedId = reply.id;
   batchSalt = reply.salt;
