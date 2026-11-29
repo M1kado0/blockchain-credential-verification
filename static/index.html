@@ -22,6 +22,7 @@ pre { background: #f5f5f5; padding: 0.6rem; overflow-x: auto; font-size: 0.85rem
 <body>
 <h1>Credential demo: issue and verify</h1>
 <p class="notice">The chain is local (a PyEVM chain in this server process) and all data is synthetic. Nothing here is a national service, and no Kazakhstan integration exists. The demo resets when the server restarts.</p>
+<p><button id="reset-button" type="button">Reset chain</button></p>
 
 <div class="panel" id="issuance">
   <h2>1. Issue</h2>
@@ -130,6 +131,16 @@ document.getElementById("verify-button").addEventListener("click", async () => {
   } else {
     show(result, "not valid: the credential is revoked, or the document or salt does not match the issued credential", "result-invalid");
   }
+});
+
+document.getElementById("reset-button").addEventListener("click", async () => {
+  await post("/reset", {});
+  issuedId = null;
+  for (const id of ["issue-result", "revoke-result", "tamper-result", "verify-result"]) {
+    document.getElementById(id).textContent = "";
+  }
+  document.getElementById("verify-id").value = "";
+  document.getElementById("verify-salt").value = "";
 });
 
 document.getElementById("tamper-button").addEventListener("click", async () => {
