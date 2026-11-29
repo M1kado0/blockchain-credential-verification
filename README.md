@@ -40,27 +40,33 @@ pdflatex -interaction=nonstopmode -halt-on-error -output-directory=docs docs/pro
 ```
 
 Alternatively upload `docs/proposal.tex` to Overleaf and compile using pdfLaTeX.
-Run from a clean clone (Python 3.12, Node.js 20 or newer):
+Run from a clean clone (Python 3.12, Node.js 20 or newer, [uv](https://docs.astral.sh/uv/)):
 
 ```bash
-python3.12 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements-lock.txt
+uv sync
 npm ci --ignore-scripts
 npm run compile
-python -m pytest tests -q
-python -m src.demo
+uv run pytest tests -q
+uv run python -m src.demo
 ```
 
 Reproduce the full benchmark and figures from the same clone (no arguments runs the
 full workload in [the protocol](docs/EXPERIMENT_PROTOCOL.md); expect a long run):
 
 ```bash
-python -m src.benchmark              # writes data/raw/benchmark.csv and .metadata.json
-python -m src.generate_figures       # writes figures/*.pdf and figures/summary.csv
+uv run python -m src.benchmark              # writes data/raw/benchmark.csv and .metadata.json
+uv run python -m src.generate_figures       # writes figures/*.pdf and figures/summary.csv
 ```
 
-A fast pilot uses `python -m src.benchmark --sizes 1 3 7 8 --fractions 0 0.01 0.10 0.50 --repeats 2`.
+A fast pilot uses `uv run python -m src.benchmark --sizes 1 3 7 8 --fractions 0 0.01 0.10 0.50 --repeats 2`.
+
+## Run the site
+
+```bash
+uv run python -m src.backend
+```
+
+Open http://127.0.0.1:8000/ in a browser.
 
 ## Next contribution
 

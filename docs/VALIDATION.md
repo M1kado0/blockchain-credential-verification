@@ -19,7 +19,7 @@ Executed while preparing the baseline on 30 September 2026 UTC:
   credentials and the configured tampered/revoked examples passed assertions.
 - Figure script: generated three vector PDFs and a summary CSV from those rows.
 - Dependencies installed in a clean Python 3.12 environment; exact resolved
-  package versions recorded in `requirements-lock.txt`.
+  package versions recorded in `pyproject.toml` and `uv.lock`.
 
 Not executed: Docker build (Docker unavailable), GitHub-hosted CI, public-testnet
 deployment, production security audit, institutional/identity integrations, legal

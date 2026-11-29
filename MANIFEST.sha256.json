@@ -1,11 +1,12 @@
 {
   ".dockerignore": "4d477ded70aab4f9181eb726f4f33a4d4996e435631b0dff31d953ab80cb9477",
-  ".github/workflows/test.yml": "c3643d2a940c4fa5d23f14ee47285befbbeb0f78f276d7cab38c3c47cddd19bc",
+  ".github/workflows/test.yml": "5134fcff5d940ea5c0d45a7f017024a2d2d9b25c9cfe4e1a23da1492e9ff3acb",
   ".gitignore": "a0342fd9916ca8031a5cae450e556a736bc0a9708925720c2464a88459dab1ac",
-  "Dockerfile": "e304dd08f206ae45b1146f1afc8d87ed19caaa600b5687c00591c00c970b2ee3",
+  ".python-version": "7b55f8e67b5623c4bef3fa691288da9437d79d3aba156de48d481db32ac7d16d",
+  "Dockerfile": "b66a018ffec3d568459cf6c78f76a17f46ac7f537dece4d87d01a2224727e056",
   "LICENSE": "3e6c01b00a2bf0a69108b871e7a5202187f0cbec96851a7bbc0f9eb2e8d40d30",
-  "Makefile": "072faecaff26325726b72a1281a09c8316881ade04cda0b2a725676c3b0391af",
-  "README.md": "29ef0d0f419e024ca9ef371c9250a7a8e97c48f5b04a03646f2bdac6a0a9f16f",
+  "Makefile": "0ede5881ca0c88db1c0aec58e8af7830076067d8d5f08365f6392c3ff840f5ca",
+  "README.md": "7b4deeb8aa2ed02d795b11a781328d3ea12229cc517c4b6ec5332545d62e9e43",
   "artifacts/BatchCredentialRegistry.json": "0c23f78c69b90aa78f1d04f51555aa5f21e51650181decc12c0332ee78914a07",
   "artifacts/CredentialRegistry.json": "4265a45729897d2ffe51109801405dd3c8ccc94ff3bf9c880440d73e06a8fcc5",
   "artifacts/IssuerAuthority.json": "59d5b89229d7d6424797bf5c671f7eca5d20f409cc94903bbd99f39eebf7625e",
@@ -14,7 +15,7 @@
   "data/raw/benchmark.metadata.json": "7d0fe16d44958e6cb180a1522020c99e048ab7e1b1a2f0c8b2b3265e6094e2f8",
   "docs/EXPERIMENT_PROTOCOL.md": "75b82a96e939c85eb8f3e9c526e1ba7c19aa9672b10e0c3044ebf8b6c0f1a39c",
   "docs/SECURITY_AND_DEPLOYMENT.md": "967a29bafa6df02f8d7493131590654c15175d27b89abdb04720447b6c2b0eab",
-  "docs/VALIDATION.md": "a65e85b9a07d3240add7702100f72ef20332ee0c87c430dafbac3137703dd8c7",
+  "docs/VALIDATION.md": "30cdcb97308c8c8e734bc6a7bd2c6b3e860193105ea9afe0a8cc71f0e3a0f1be",
   "figures/local_call_latency.pdf": "7fccdd90c8fc5695fa41eb42f7f01d0e485b45f97117d4b036dc0e66419d656b",
   "figures/paid_check_sensitivity.pdf": "68b7add0e26ded53dd6322303444a72bb4b8873017778de9f33fa3005177a972",
   "figures/summary.csv": "810e5a92ba636d7603c9d01b09944e9e05aababf0c83fd8a613f5ddeb7b701e4",
@@ -24,8 +25,7 @@
   "notebooks/analysis.ipynb": "a76bdc828066ea62ab21aa4b2e3ddd40b57d6cb83091d84cce7f1824760f8901",
   "package-lock.json": "7e8a0f4e4b92fc302d67ee67bfa7571588408aa425766e48ea3f253cdc1bc3fa",
   "package.json": "2d92ca1d232a5c59526bf8c22023fcc2c30c0b4273dbe215f131c07432e04ebf",
-  "requirements-lock.txt": "ffb6cf46d48c5e8c3ea16d5e488f1b1797074eae98a265de9cd23e7cc87b36ec",
-  "requirements.txt": "da04c8f6c485eab89056c641cbc2e97f3fa0443b8928cea6034e5878177e3d5f",
+  "pyproject.toml": "acc25918c89edaada8304cecb6c9e9177dd39b4e4353eec1591a39fbfd06bd43",
   "scripts/compile.cjs": "f03884e32c3f5655f058e288a93ec9f8aebf8b42f4c76ca3322f5f067389282b",
   "src/__init__.py": "a3e759305fad5349abf807a1bfe5655d0d0e65aa23d6403511f059f28f425e07",
   "src/benchmark.py": "a03b748d83bf794d002c6a341b03b50fd12b75daf3acb8ade77191453e3e1a1f",
@@ -39,5 +39,6 @@
   "src/generate_figures.py": "2aac2e8131c78dea28d84d2de3108601bd8ee178fc93450944ffa435391027fc",
   "test/Registry.t.sol": "ca1be111483071703bdf8554e2282068e6cfe6e0aabd3dc810c8c3b571e7d076",
   "tests/test_contracts.py": "94a4f68fb787ab549b1889ee80381b164040414449937af874de3ae85968cedd",
-  "tests/test_credentials.py": "039f462b02d7f8abbf8e26e227b454a01cf66955569047ca0c067299e891f1fb"
+  "tests/test_credentials.py": "039f462b02d7f8abbf8e26e227b454a01cf66955569047ca0c067299e891f1fb",
+  "uv.lock": "f62252652dbc1db4241132f2e7c9462ed21ab8bbcdda5a174339c8641d043929"
 }

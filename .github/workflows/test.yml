@@ -9,17 +9,14 @@ jobs:
         with:
           node-version: '20.19.0'
           cache: npm
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
+      - uses: astral-sh/setup-uv@v5
       - run: npm ci --ignore-scripts
-      - run: pip install -r requirements-lock.txt
+      - run: uv sync --frozen
       - run: npm run compile
-      - run: python -m pytest tests -q
-      - run: python -m src.demo
-      - run: python -m src.benchmark --sizes 1 3 8 --repeats 1 --queries 3
-      - run: python -m src.generate_figures
+      - run: uv run pytest tests -q
+      - run: uv run python -m src.demo
+      - run: uv run python -m src.benchmark --sizes 1 3 8 --repeats 1 --queries 3
+      - run: uv run python -m src.generate_figures
   foundry:
     runs-on: ubuntu-latest
     steps:
