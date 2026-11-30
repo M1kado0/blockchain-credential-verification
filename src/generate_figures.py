@@ -51,12 +51,13 @@ def write_gas_figure(rows):
     ax.set_yscale('log')
     # Ticks at the measured sizes, printed as plain counts instead of powers of two.
     sizes = sorted({n for _, _, n in groups})
-    ax.set_xticks(sizes, [str(n) for n in sizes])
+    shown = [n for n in sizes if n in (1, 8, 32, 128, 512)]
+    ax.set_xticks(shown, [str(n) for n in shown])
     ax.set_xticks([], minor=True)
     ax.set_xlabel('Batch size (credential count)')
     ax.set_ylabel('Write gas per credential (gas units)')
     ax.grid(alpha=.25)
-    ax.legend(fontsize=8, ncol=2, loc='upper center', bbox_to_anchor=(0.5, -0.18))
+    ax.legend(fontsize=8, ncol=2, loc='lower center', bbox_to_anchor=(0.5, 1.02))
     fig.tight_layout()
     return fig
 

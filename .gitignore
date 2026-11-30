@@ -16,3 +16,6 @@ cache/
 *.key
 *.pem
 credential-package.json
+
+# LaTeX build directory
+paper/build/

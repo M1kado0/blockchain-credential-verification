@@ -6,7 +6,7 @@ CSCI 435 Research Track, Nazarbayev University
 
 The repository contains the contracts, the command-line demo, the benchmark scripts,
 and a local demo site (`uv run python -m src.backend`, then http://127.0.0.1:8000/).
-The paper is not written yet. The team's annotated bibliography exists outside this
+The paper is in progress under `paper/`. The team's annotated bibliography exists outside this
 repository.
 
 ## Research question
@@ -21,26 +21,16 @@ the required course readings. See [two-page proposal](docs/proposal.pdf)
 
 | Path | Purpose | Status |
 |---|---|---|
-| `docs/proposal.tex`, `docs/proposal.pdf` | Two-page Stage 3 proposal | Draft for instructor review |
-| `docs/TEAM_PLAN.md` | Two-person work plan and acceptance criteria | Suggested allocation |
-| `docs/PROGRESS.md` | Honest checkpoint record | Planning only |
-| `paper/` | Final 10-15-page LaTeX paper and bibliography | Not written yet |
+| `docs/proposal.pdf` | Two-page Stage 3 proposal | Draft for instructor review |
+| `paper/` | Final 10-15-page LaTeX paper and bibliography | In progress |
 | `src/` | Contracts, synthetic data and experiment scripts | Implemented (T-1) |
 | `tests/` | Functional/security tests | Implemented (T-1) |
 | `data/` | Synthetic inputs, raw CSV and environment metadata | Implemented (T-1) |
 | `figures/` | Script-generated vector figures | Implemented (T-1) |
 | `notebooks/` | Optional exploratory analysis | Implemented (T-1) |
 
-## Build the proposal
+## Install and run
 
-Requires a LaTeX installation with article, geometry, lmodern, enumitem, booktabs,
-tabularx and hyperref (a normal TeX Live or MacTeX installation).
-
-```bash
-pdflatex -interaction=nonstopmode -halt-on-error -output-directory=docs docs/proposal.tex
-```
-
-Alternatively upload `docs/proposal.tex` to Overleaf and compile using pdfLaTeX.
 Run from a clean clone (Python 3.12, Node.js 20 or newer, [uv](https://docs.astral.sh/uv/)):
 
 ```bash
@@ -59,7 +49,7 @@ uv run python -m src.benchmark              # writes data/raw/benchmark.csv and 
 uv run python -m src.generate_figures       # writes figures/*.pdf and figures/summary.csv
 ```
 
-A fast pilot uses `uv run python -m src.benchmark --sizes 1 3 7 8 --fractions 0 0.01 0.10 0.50 --repeats 2`.
+A fast pilot uses `uv run python -m src.benchmark --sizes 1 3 7 8 --fractions 0 0.01 0.10 0.50 --repeats 2 --output data/pilot/benchmark-pilot.csv`. The `--output` flag keeps the pilot away from the full `data/raw/benchmark.csv`.
 
 ## Run the site
 
@@ -68,10 +58,6 @@ uv run python -m src.backend
 ```
 
 Open http://127.0.0.1:8000/ in a browser.
-
-## Next contribution
-
-We gonna find out.
 
 ## Contributions and attribution
 
