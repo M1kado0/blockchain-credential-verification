@@ -51,6 +51,30 @@ uv run python -m src.generate_figures       # writes figures/*.pdf and figures/s
 
 A fast pilot uses `uv run python -m src.benchmark --sizes 1 3 7 8 --fractions 0 0.01 0.10 0.50 --repeats 2 --output data/pilot/benchmark-pilot.csv`. The `--output` flag keeps the pilot away from the full `data/raw/benchmark.csv`.
 
+Regenerate the paper tables and supplementary figures from the existing datasets:
+
+```bash
+uv run python -m src.make_fit_table         # writes paper/tables/fit.tex
+uv run python -m src.make_table1            # reads figures/summary.csv, writes paper/tables/table1.tex
+uv run python -m src.make_revoke_figure     # writes figures/revoke_batch.pdf
+uv run python -m src.make_verify_figure     # writes figures/verify_batch.pdf
+```
+
+The fit table and verification figure read `data/raw/benchmark.csv`. The revocation
+figure also needs `data/raw/revoke_batch.csv`, produced by
+`uv run python -m src.benchmark_revoke_batch`. Generate `figures/summary.csv` with
+`src.generate_figures` before running `src.make_table1`. These generators leave the
+input datasets unchanged.
+
+The cost-model coefficients are fixed representative constants introduced verbatim
+in commit `fbb0d96`. The available history records no fitting or selection procedure,
+so their unique historical derivation cannot be established. `src.make_fit_table`
+documents comparisons with the current CSV and evaluates the unchanged constants.
+It retains all 36 nominal `(n, r)` configurations, including those that share
+`k = floor(r*n)`, and uses the realized share `s = k/n`. Each measured value is
+the mean of five repeats. Batch error is
+`100 * abs(measured_mean - model) / measured_mean`, computed before display rounding.
+
 ## Run the site
 
 ```bash

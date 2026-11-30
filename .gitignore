@@ -19,3 +19,7 @@ credential-package.json
 
 # LaTeX build directory
 paper/build/
+paper/tables
+paper/snapshots
+paper/csci_435_RP.tex
+paper/references.bib
